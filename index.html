@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local Dev Tools</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/main.css" />
+    <script src="js/theme.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>
+          <span class="brand-local" tabindex="0">
+            <span class="brand-local-word">Local</span>
+            <span class="local-pop">
+              <p>And we do mean local:</p>
+              <ul>
+                <li>HTML, CSS, vanilla JavaScript</li>
+                <li>Works offline</li>
+                <li>No cookies, no local storage</li>
+                <li>No internet calls, no filesystem access</li>
+              </ul>
+            </span>
+          </span>
+          Dev Tools
+        </h1>
+      </div>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark mode">
+        <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+          <path
+            d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        </svg>
+        <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span id="theme-label">Dark mode</span>
+      </button>
+    </header>
+    <div class="shell">
+      <aside class="sidebar">
+        <p class="nav-label">Tools</p>
+        <nav id="tool-nav" aria-label="Dev tools"></nav>
+      </aside>
+      <main class="workspace">
+        <iframe id="tool-frame" title="Dev tool"></iframe>
+      </main>
+    </div>
+    <script src="js/main.js"></script>
+  </body>
+</html>

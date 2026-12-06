@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JWT Reader · Local Dev Tools</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/tool.css" />
+    <link rel="stylesheet" href="../css/jwt-reader.css" />
+    <script src="../js/theme.js"></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <h1>JWT Reader</h1>
+        <p>Paste a JWT. Decoding stays in this browser; nothing is sent anywhere.</p>
+      </header>
+
+      <div class="panels">
+        <section class="panel panel-input" aria-labelledby="jwt-label">
+          <div class="panel-head">
+            <span class="label" id="jwt-label">JWT</span>
+            <div class="actions">
+              <button type="button" id="clear" class="action">Clear</button>
+            </div>
+          </div>
+          <div class="jwt-editor">
+            <pre id="highlight" class="jwt-highlight" aria-hidden="true"></pre>
+            <textarea
+              id="input"
+              class="input jwt-input"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="Paste a JWT to decode it."
+            ></textarea>
+          </div>
+        </section>
+
+        <section class="panel panel-output" aria-labelledby="decoded-label">
+          <div class="panel-head">
+            <span class="label" id="decoded-label">Decoded</span>
+          </div>
+          <div class="decoded-parts">
+            <article class="decoded-part is-header" aria-labelledby="header-title">
+              <h2 class="decoded-title" id="header-title">Header</h2>
+              <div class="decoded-pane">
+                <pre id="header-json" class="decoded-json" tabindex="0"></pre>
+                <button
+                  type="button"
+                  class="action icon-btn copy-btn"
+                  data-copy="header"
+                  aria-label="Copy header"
+                  title="Copy to clipboard"
+                  disabled
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect
+                      x="9"
+                      y="9"
+                      width="11"
+                      height="11"
+                      rx="2"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    />
+                    <path
+                      d="M5 15V5a2 2 0 0 1 2-2h10"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </article>
+            <article class="decoded-part is-payload" aria-labelledby="payload-title">
+              <h2 class="decoded-title" id="payload-title">Payload</h2>
+              <div class="decoded-pane">
+                <pre id="payload-json" class="decoded-json" tabindex="0"></pre>
+                <button
+                  type="button"
+                  class="action icon-btn copy-btn"
+                  data-copy="payload"
+                  aria-label="Copy payload"
+                  title="Copy to clipboard"
+                  disabled
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect
+                      x="9"
+                      y="9"
+                      width="11"
+                      height="11"
+                      rx="2"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    />
+                    <path
+                      d="M5 15V5a2 2 0 0 1 2-2h10"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </article>
+            <article class="decoded-part is-signature" aria-labelledby="signature-title">
+              <h2 class="decoded-title" id="signature-title">Signature</h2>
+              <div class="decoded-pane">
+                <pre id="signature-json" class="decoded-json part-signature" tabindex="0"></pre>
+                <button
+                  type="button"
+                  class="action icon-btn copy-btn"
+                  data-copy="signature"
+                  aria-label="Copy signature"
+                  title="Copy to clipboard"
+                  disabled
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect
+                      x="9"
+                      y="9"
+                      width="11"
+                      height="11"
+                      rx="2"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    />
+                    <path
+                      d="M5 15V5a2 2 0 0 1 2-2h10"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <p id="status" class="status" role="status"></p>
+    </main>
+
+    <script src="../js/jwt-reader.js"></script>
+  </body>
+</html>

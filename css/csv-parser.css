@@ -1,0 +1,56 @@
+.app {
+  width: min(1120px, calc(100% - 40px));
+}
+
+.table-wrap {
+  min-height: 180px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--elev);
+}
+
+.empty {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, var(--line));
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  background: var(--elev);
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, var(--accent) 18%, var(--gutter));
+  color: var(--text);
+  font-weight: 650;
+  border-bottom: 2px solid var(--accent);
+}
+
+tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--gutter) 72%, var(--elev));
+}
+
+tbody tr:hover td {
+  background: var(--accent-dim);
+}
