@@ -22,6 +22,8 @@
   --null: #8b93a7;
   --to-top-bg: #2a2418;
   --to-top-line: #5c4a28;
+  --support-chip: #1d212c;
+  --support-chip-hover: #2a3040;
   --sans: "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
 }
@@ -50,4 +52,6 @@ html[data-theme="light"] {
   --null: #6f675c;
   --to-top-bg: #fff8ec;
   --to-top-line: #e2c48a;
+  --support-chip: #e0d7c6;
+  --support-chip-hover: #d4c8b2;
 }

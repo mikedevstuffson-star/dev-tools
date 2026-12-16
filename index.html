@@ -13,21 +13,30 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
-        <h1>
-          <span class="brand-local" tabindex="0">
-            <span class="brand-local-word">Local</span>
-            <span class="local-pop">
-              <p>And we do mean local:</p>
-              <ul>
-                <li>HTML, CSS, vanilla JavaScript</li>
-                <li>Works offline</li>
-                <li>No cookies, no local storage</li>
-                <li>No internet calls, no filesystem access</li>
-              </ul>
+        <div class="brand-copy">
+          <h1>
+            <span class="brand-local" tabindex="0">
+              <span class="brand-local-word">Local</span>
+              <span class="local-pop">
+                <p>And we do mean local:</p>
+                <ul>
+                  <li>HTML, CSS, vanilla JavaScript</li>
+                  <li>Works offline</li>
+                  <li>No cookies, no local storage</li>
+                  <li>No internet calls, no filesystem access</li>
+                </ul>
+              </span>
             </span>
-          </span>
-          Dev Tools
-        </h1>
+            Dev Tools
+          </h1>
+          <a class="support-link" href="https://ko-fi.com/mike507219" target="_blank" rel="noopener noreferrer">
+            Support us
+            <span class="support-pop">
+              This software is free in its entirety. However we do accept (and
+              appreciate) donations. Thank you!
+            </span>
+          </a>
+        </div>
       </div>
       <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark mode">
         <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
@@ -61,6 +70,12 @@
         <iframe id="tool-frame" title="Dev tool"></iframe>
       </main>
     </div>
+    <footer class="site-footer">
+      <p>
+        Have a suggestion? Found a bug?
+        <a href="mailto:mike.devstuffson@gmail.com">Contact us!</a>
+      </p>
+    </footer>
     <script src="js/main.js"></script>
   </body>
 </html>
