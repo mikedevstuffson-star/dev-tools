@@ -23,7 +23,7 @@ input.addEventListener("input", onInput);
 clearButton.addEventListener("click", clearAll);
 window.addEventListener("resize", fitInputHeight);
 for (const [key, button] of Object.entries(copyButtons)) {
-  button.addEventListener("click", () => copyPart(key));
+  button.addEventListener("click", (event) => copyPart(key, event));
 }
 
 render("");
@@ -259,14 +259,17 @@ function setStatus(text, kind = "") {
   if (kind) status.classList.add(kind);
 }
 
-async function copyPart(key) {
+async function copyPart(key, event) {
   const text = lastCopies[key];
   if (!text) return;
   const button = copyButtons[key];
+  const point = typeof pointFromEvent === "function" ? pointFromEvent(event) : null;
   try {
     await navigator.clipboard.writeText(text);
     markCopied(button);
-    flashStatus(`Copied ${key} to clipboard.`);
+    const message = `Copied ${key} to clipboard`;
+    flashStatus(`${message}.`);
+    if (point && typeof showCopyTip === "function") showCopyTip(point.x, point.y, message);
   } catch (error) {
     flashStatus("Could not copy to the clipboard.", "is-error");
   }

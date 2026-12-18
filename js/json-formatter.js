@@ -43,6 +43,7 @@ let baseStatus = "";
 let baseKind = "";
 let compact = false;
 let minimapDrag = false;
+let minimapDragOffset = 0;
 let hotBlock = null;
 let copiedMark = null;
 const scrollRuns = new WeakMap();
@@ -71,7 +72,7 @@ input.addEventListener("input", () => {
   crlfFromPaste = false;
   render(input.value);
 });
-copyButton.addEventListener("click", () => copyText(output.value));
+copyButton.addEventListener("click", (event) => copyText(output.value, null, event));
 unformatButton.addEventListener("click", toggleUnformat);
 wrapButton.addEventListener("click", toggleWrap);
 toTop.addEventListener("click", () => scrollToTop(300));
@@ -639,14 +640,14 @@ function onHighlightClick(event) {
   if (!output.value) return;
   const block = event.target.closest(".block");
   if (!block) {
-    copyText(output.value);
+    copyText(output.value, null, event);
     return;
   }
   event.preventDefault();
   // The root's text is already output.value. Any other block is formatted from its value,
   // so a collapsed block still copies the whole subtree.
   const text = block.parentElement === highlight ? output.value : JSON.stringify(blockValue.get(block), null, 2);
-  copyText(text, block);
+  copyText(text, block, event);
 }
 
 function onHighlightMove(event) {
@@ -663,17 +664,18 @@ function clearHotBlock() {
   hotBlock = null;
 }
 
-function copyText(text, mark) {
+function copyText(text, mark, event) {
   if (!text) return;
+  const point = typeof pointFromEvent === "function" ? pointFromEvent(event) : null;
 
   const write = navigator.clipboard && window.isSecureContext
     ? navigator.clipboard.writeText(text)
     : Promise.reject(new Error("copy failed"));
 
-  write.then(() => showCopied(mark)).catch(() => {
+  write.then(() => showCopied(mark, point)).catch(() => {
     try {
       copyWithFallback(text);
-      showCopied(mark);
+      showCopied(mark, point);
     } catch {
       setStatus("Could not copy to clipboard.", "is-error");
     }
@@ -693,13 +695,15 @@ function copyWithFallback(text) {
   if (!copied) throw new Error("copy failed");
 }
 
-function showCopied(mark) {
+function showCopied(mark, point) {
   clearCopiedMark();
   const target = mark || editor;
   target.classList.add("is-copied");
   if (target === editor) copyButton.classList.add("is-copied");
   copiedMark = target;
-  setStatus(target === editor ? "Copied to clipboard." : "Copied block to clipboard.", "is-ok", false);
+  const message = target === editor ? "Copied to clipboard" : "Copied block to clipboard";
+  setStatus(`${message}.`, "is-ok", false);
+  if (point && typeof showCopyTip === "function") showCopyTip(point.x, point.y, message);
   statusTimer = window.setTimeout(() => {
     clearCopiedMark();
     setStatus(baseStatus, baseKind);
@@ -2084,7 +2088,7 @@ function mapScale() {
     : Math.min(MINIMAP_SCALE, scaleY);
 }
 
-function positionMinimap() {
+function minimapThumb() {
   const scale = mapScale();
   const contentH = Math.max(highlight.offsetHeight, 1);
   const { view, maxScroll, scrolled, height } = jsonScroll();
@@ -2092,6 +2096,11 @@ function positionMinimap() {
   const thumbH = Math.min(trackH, Math.max(14, (Math.min(view, height) / contentH) * trackH));
   const maxTop = Math.max(0, trackH - thumbH);
   const top = maxScroll === 0 ? 0 : (scrolled / maxScroll) * maxTop;
+  return { contentH, trackH, thumbH, maxTop, top, maxScroll, scrolled, view, height, scale };
+}
+
+function positionMinimap() {
+  const { thumbH, top, maxScroll, scrolled } = minimapThumb();
   minimapViewport.style.height = `${thumbH}px`;
   minimapViewport.style.transform = `translateY(${top}px)`;
   const value = maxScroll === 0 ? 0 : Math.round((scrolled / maxScroll) * 100);
@@ -2099,30 +2108,67 @@ function positionMinimap() {
   minimap.setAttribute("aria-valuemax", "100");
 }
 
+function editorPageTop() {
+  return scrollRoot.scrollTop + editor.getBoundingClientRect().top;
+}
+
+function scrollEditorTo(scrolled) {
+  const { maxScroll } = jsonScroll();
+  const top = editorPageTop();
+  const next = Math.min(maxScroll, Math.max(0, scrolled));
+  scrollRoot.scrollTop = Math.min(top + maxScroll, Math.max(0, top + next));
+}
+
+// Click outside the focused thumb: bring that content into view (centered).
 function seekMinimap(clientY) {
   const rect = minimap.getBoundingClientRect();
-  const { height, view, maxScroll } = jsonScroll();
+  const { height, view } = jsonScroll();
   const mapH = Math.max(minimap.clientHeight, 1);
   const y = Math.min(Math.max(0, clientY - rect.top), mapH);
-  const ratio = y / mapH;
-  const editorPageTop = scrollRoot.scrollTop + editor.getBoundingClientRect().top;
-  const target = editorPageTop + ratio * height - view / 2;
-  scrollRoot.scrollTop = Math.min(editorPageTop + maxScroll, Math.max(0, target));
+  const contentY = (y / mapH) * height;
+  scrollEditorTo(contentY - view / 2);
+}
+
+// Drag the focused thumb: map thumb top → editor scroll.
+function dragMinimap(clientY) {
+  const rect = minimap.getBoundingClientRect();
+  const { maxTop, maxScroll } = minimapThumb();
+  if (maxScroll === 0 || maxTop === 0) return;
+  let thumbTop = clientY - rect.top - minimapDragOffset;
+  thumbTop = Math.min(maxTop, Math.max(0, thumbTop));
+  scrollEditorTo((thumbTop / maxTop) * maxScroll);
 }
 
 function onMinimapPointerDown(event) {
+  if (event.button !== 0) return;
+  // Keep focus/scroll-into-view from jumping the whole page.
+  event.preventDefault();
+  const rect = minimap.getBoundingClientRect();
+  const y = event.clientY - rect.top;
+  const thumb = minimapThumb();
+  const inside = y >= thumb.top && y <= thumb.top + thumb.thumbH;
+
+  if (inside) {
+    minimapDragOffset = y - thumb.top;
+  } else {
+    seekMinimap(event.clientY);
+    const after = minimapThumb();
+    minimapDragOffset = Math.min(after.thumbH, Math.max(0, event.clientY - rect.top - after.top));
+  }
+
   minimapDrag = true;
   minimap.setPointerCapture(event.pointerId);
-  seekMinimap(event.clientY);
 }
 
 function onMinimapPointerMove(event) {
   if (!minimapDrag) return;
-  seekMinimap(event.clientY);
+  event.preventDefault();
+  dragMinimap(event.clientY);
 }
 
 function endMinimapDrag() {
   minimapDrag = false;
+  minimapDragOffset = 0;
 }
 
 function onMinimapKeydown(event) {
