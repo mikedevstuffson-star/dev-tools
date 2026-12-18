@@ -29,33 +29,118 @@
       </label>
 
       <p id="status" class="status" role="status"></p>
-      <section id="warning-panel" class="warning-panel" aria-labelledby="warnings-title" hidden>
-        <div class="warnings-head">
-          <div class="warnings-title-row">
-            <h2 class="warnings-title" id="warnings-title">Warnings</h2>
-            <button
-              type="button"
-              id="warn-switch"
-              class="warn-switch"
-              role="switch"
-              aria-checked="true"
-              aria-label="Show warnings"
-            >
-              <span class="warn-switch-knob"></span>
-            </button>
-          </div>
-          <div class="actions warn-order" role="group" aria-label="Order of warnings">
-            <button type="button" class="action" data-order="type" aria-pressed="true">By type</button>
-            <button type="button" class="action" data-order="appearance" aria-pressed="false">
-              By appearance
-            </button>
-          </div>
+
+      <section class="details" aria-label="Details">
+        <div class="tabs" role="tablist" aria-label="Details">
+          <button type="button" class="tab" role="tab" id="tab-stats" aria-controls="panel-stats" aria-selected="true">
+            Size &amp; types
+          </button>
+          <button
+            type="button"
+            class="tab"
+            role="tab"
+            id="tab-warnings"
+            aria-controls="warning-panel"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Warnings <span class="tab-count" id="warn-count"></span>
+          </button>
+          <button
+            type="button"
+            class="tab"
+            role="tab"
+            id="tab-marks"
+            aria-controls="panel-marks"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Selected lines <span class="tab-count" id="mark-count"></span>
+          </button>
+          <button
+            type="button"
+            class="tab"
+            role="tab"
+            id="tab-redact"
+            aria-controls="panel-redact"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Redaction <span class="tab-count" id="redact-state"></span>
+          </button>
         </div>
-        <table class="warnings">
-          <tbody id="warnings" aria-live="polite"></tbody>
-        </table>
+
+        <div class="tab-panel" id="panel-stats" role="tabpanel" aria-labelledby="tab-stats">
+          <div id="stats" class="stats" aria-live="polite"></div>
+        </div>
+
+        <div class="tab-panel warning-panel" id="warning-panel" role="tabpanel" aria-labelledby="tab-warnings" hidden>
+          <div class="warnings-head">
+            <div class="warn-kinds" id="warn-kinds" role="group" aria-label="Warning types to show"></div>
+            <div class="actions warn-order" role="group" aria-label="Order of warnings">
+              <button type="button" class="action" data-order="type" aria-pressed="true">By type</button>
+              <button type="button" class="action" data-order="appearance" aria-pressed="false">
+                By appearance
+              </button>
+            </div>
+          </div>
+          <p class="panel-note" id="warnings-empty">No warnings.</p>
+          <table class="warnings">
+            <tbody id="warnings" aria-live="polite"></tbody>
+          </table>
+        </div>
+
+        <div class="tab-panel" id="panel-marks" role="tabpanel" aria-labelledby="tab-marks" hidden>
+          <div class="panel-head">
+            <p class="panel-note" id="marks-empty">Click a line number in the formatted JSON to select it.</p>
+            <div class="actions">
+              <button type="button" class="action" id="mark-invert">Invert selection</button>
+              <button type="button" class="action" id="mark-clear">Clear</button>
+            </div>
+          </div>
+          <ul id="marks" class="marks" hidden></ul>
+        </div>
+
+        <div class="tab-panel redact-panel" id="panel-redact" role="tabpanel" aria-labelledby="tab-redact" hidden>
+          <label class="redact-check redact-on">
+            <input type="checkbox" id="redact" />
+            Redact values
+          </label>
+          <p class="panel-note">
+            A value becomes the replacement when its key name contains one of the words. Upper and lower
+            case are treated the same.
+          </p>
+          <p class="redact-defaults" id="redact-defaults"></p>
+          <div class="redact-grid">
+            <label class="redact-label" for="redact-words">Your words</label>
+            <input
+              id="redact-words"
+              class="redact-input"
+              type="text"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="e.g. email, phone, iban"
+            />
+            <label class="redact-label" for="redact-replacement">Replace with</label>
+            <input
+              id="redact-replacement"
+              class="redact-input"
+              type="text"
+              spellcheck="false"
+              autocomplete="off"
+              value="[REDACTED]"
+            />
+          </div>
+          <label class="redact-check">
+            <input type="checkbox" id="redact-keep-defaults" checked />
+            Keep default words, add mine to them
+          </label>
+          <label class="redact-check">
+            <input type="checkbox" id="redact-exact" />
+            Exact match (whole key name)
+          </label>
+        </div>
       </section>
-      <p id="stats" class="stats" aria-live="polite"></p>
 
       <section class="field output-field" aria-labelledby="formatted-label">
         <div class="field-head">
@@ -69,7 +154,6 @@
             </button>
           </div>
         </div>
-        <ul id="marks" class="marks" hidden></ul>
         <div class="editor" id="editor">
           <div class="text-pane">
           <div class="viewer" id="viewer">

@@ -10,10 +10,24 @@ const stats = document.querySelector("#stats");
 const warningList = document.querySelector("#warnings");
 const warningPanel = document.querySelector("#warning-panel");
 const orderButtons = document.querySelectorAll("#warning-panel [data-order]");
-const warnSwitch = document.querySelector("#warn-switch");
+const warnKinds = document.querySelector("#warn-kinds");
+const warningsEmpty = document.querySelector("#warnings-empty");
+const warnCount = document.querySelector("#warn-count");
+const tabs = [...document.querySelectorAll(".details [role='tab']")];
+const markCount = document.querySelector("#mark-count");
+const marksEmpty = document.querySelector("#marks-empty");
+const markInvertButton = document.querySelector("#mark-invert");
+const markClearButton = document.querySelector("#mark-clear");
+const redactState = document.querySelector("#redact-state");
 const toTop = document.querySelector("#to-top");
 const unformatButton = document.querySelector("#unformat");
 const wrapButton = document.querySelector("#wrap-lines");
+const redactSwitch = document.querySelector("#redact");
+const redactDefaults = document.querySelector("#redact-defaults");
+const redactWords = document.querySelector("#redact-words");
+const redactKeepDefaults = document.querySelector("#redact-keep-defaults");
+const redactExact = document.querySelector("#redact-exact");
+const redactReplacement = document.querySelector("#redact-replacement");
 const copyButton = document.querySelector("#copy");
 const minimap = document.querySelector("#minimap");
 const minimapContent = document.querySelector("#minimap-content");
@@ -31,10 +45,29 @@ const WARNING_KINDS = {
   note: { rank: 4, label: "Note" },
 };
 const SENSITIVE_PARTS = ["key", "id", "serial", "token", "bearer"];
+const REDACT_DEFAULTS = [
+  "key",
+  "token",
+  "bearer",
+  "id",
+  "secret",
+  "password",
+  "passwd",
+  "auth",
+  "credential",
+  "session",
+  "cookie",
+  "private",
+  "signature",
+];
+const REDACT_FALLBACK = "[REDACTED]";
 let shownWarnings = [];
 let warningOrder = "type";
-let warningsHidden = false;
+// Warning kinds whose box is unchecked; their rows are left out of the list.
+const hiddenKinds = new Set();
 let markedLines = new Set();
+// Name of each span of marked lines, by the span's first line.
+let markNames = new Map();
 let hoveredLine = 0;
 // The value behind a block. Its formatted text is built when the block is copied.
 const blockValue = new WeakMap();
@@ -75,6 +108,21 @@ input.addEventListener("input", () => {
 copyButton.addEventListener("click", (event) => copyText(output.value, null, event));
 unformatButton.addEventListener("click", toggleUnformat);
 wrapButton.addEventListener("click", toggleWrap);
+redactSwitch.addEventListener("change", toggleRedact);
+for (const field of [redactWords, redactReplacement]) field.addEventListener("input", onRedactSettings);
+for (const box of [redactKeepDefaults, redactExact]) box.addEventListener("change", onRedactSettings);
+redactDefaults.textContent = `Default: ${REDACT_DEFAULTS.join(", ")}`;
+for (const tab of tabs) {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", onTabKeydown);
+}
+buildWarningKinds();
+warnKinds.addEventListener("change", onWarningKindChange);
+markInvertButton.addEventListener("click", invertMarks);
+markClearButton.addEventListener("click", () => {
+  clearMarks();
+  applyMarks();
+});
 toTop.addEventListener("click", () => scrollToTop(300));
 window.addEventListener("scroll", onPageScroll, { passive: true });
 window.addEventListener("resize", scheduleLayout);
@@ -83,9 +131,9 @@ gutter.addEventListener("click", onGutterClick);
 gutter.addEventListener("mouseover", onGutterHover);
 gutter.addEventListener("mouseout", onGutterHover);
 markList.addEventListener("click", onMarkClick);
+markList.addEventListener("input", onMarkName);
 warningList.addEventListener("click", onWarningClick);
 warningPanel.addEventListener("click", setWarningOrder);
-warnSwitch.addEventListener("click", toggleWarningsHidden);
 for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) {
   window.addEventListener(type, stopScrollAnimations, { passive: true, capture: true });
 }
@@ -148,6 +196,21 @@ function render(text) {
   }
 
   const { value, scan, plain } = viewCache;
+  const redactionKey = redactSettingsKey();
+  if (viewCache.redactionKey !== redactionKey) {
+    // Every parked view was built with the old words or replacement, so each is built again.
+    // Redaction keeps every line where it was, so each view keeps its marked lines and their names.
+    viewCache.keptMarks = new Map();
+    if (viewCache.mode !== null) viewCache.keptMarks.set(viewCache.mode, { marks: markedLines, markNames });
+    for (const [parkedMode, parked] of viewCache.parked) {
+      viewCache.keptMarks.set(parkedMode, { marks: parked.marks, markNames: parked.markNames });
+    }
+    viewCache.mode = null;
+    viewCache.parked = new Map();
+    viewCache.outputSizes = null;
+    viewCache.shown = null;
+    viewCache.redactionKey = redactionKey;
+  }
   // "lines": indented blocks; "compact": JSON.stringify(value) on one line; "raw": the input text itself.
   const mode = viewMode(value, scan.maxDepth, plain);
   if (viewCache.mode === mode) {
@@ -163,6 +226,7 @@ function render(text) {
     highlight.replaceChildren(saved.fragment);
     output.value = saved.output;
     markedLines = saved.marks;
+    markNames = saved.markNames;
     renderMarks();
     setWarnings(saved.warnings);
     setStatus(saved.status, saved.kind);
@@ -174,23 +238,34 @@ function render(text) {
 
   // Warnings are built only for a mode that has no parked view. Restoring one keeps the list it had.
   const blockView = scan.maxDepth <= BLOCK_DEPTH_LIMIT;
-  const warnings = collectWarnings(scan, value, mode);
+  const rule = redactionKey && blockView ? redactRule() : null;
+  if (rule && !viewCache.shown) viewCache.shown = redactValue(value, rule);
+  const shown = rule ? viewCache.shown.value : value;
+  const warnings = collectWarnings(scan, shown, mode);
   const kind = warnings.some((warning) => !warning.note) ? "is-warn" : "is-ok";
   parkView();
+  const kept = viewCache.keptMarks && viewCache.keptMarks.get(mode);
+  if (kept) {
+    viewCache.keptMarks.delete(mode);
+    markedLines = kept.marks;
+    markNames = kept.markNames;
+    renderMarks();
+  }
 
   try {
     if (blockView) {
-      output.value = compact ? JSON.stringify(value) : JSON.stringify(value, null, 2);
-      paint(value);
+      output.value = compact ? JSON.stringify(shown) : JSON.stringify(shown, null, 2);
+      paint(shown);
       const hint = compact
         ? "Valid JSON on one line."
         : "Valid JSON. Click a block to copy it.";
-      setStatus(hint, kind);
+      setStatus(hint + redactStatus(rule, viewCache.shown), kind);
     } else {
       output.value = plain ?? text;
       paintPlain(output.value);
       setStatus(
-        `Valid JSON, nested ${scan.maxDepth.toLocaleString("en-US")} levels deep. Shown on one line; collapsing and block copy are off.`,
+        `Valid JSON, nested ${scan.maxDepth.toLocaleString("en-US")} levels deep. Shown on one line; collapsing and block copy are off.` +
+          (redactionKey ? " Redaction is off for JSON this deep." : ""),
         kind
       );
     }
@@ -219,8 +294,10 @@ function parkView() {
     status: baseStatus,
     kind: baseKind,
     marks: markedLines,
+    markNames,
   });
   markedLines = new Set();
+  markNames = new Map();
   renderMarks();
   viewCache.mode = null;
 }
@@ -231,6 +308,7 @@ function viewMode(value, maxDepth, plain) {
   return "compact";
 }
 
+// The value is the one on screen. Redaction keeps its shape, so every path still leads somewhere.
 function collectWarnings(scan, value, mode) {
   return [
     ...numberWarnings(scan.changedNumberList, value, mode),
@@ -242,15 +320,60 @@ function collectWarnings(scan, value, mode) {
 
 function setWarnings(warnings) {
   shownWarnings = warnings;
-  warningPanel.hidden = warnings.length === 0;
+  warnCount.textContent = warnings.length ? formatLine(warnings.length) : "";
   renderWarnings();
 }
 
+// One box per kind, in rank order. Only the counts change after this.
+function buildWarningKinds() {
+  const kinds = Object.entries(WARNING_KINDS).sort((a, b) => a[1].rank - b[1].rank);
+  warnKinds.replaceChildren(
+    ...kinds.map(([kind, { label }]) => {
+      const box = document.createElement("label");
+      box.className = "warn-kind";
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = true;
+      check.dataset.kind = kind;
+      const count = document.createElement("span");
+      count.className = "warn-kind-count";
+      box.append(check, textNode(` ${label} `), count);
+      return box;
+    })
+  );
+}
+
+function onWarningKindChange(event) {
+  const check = event.target.closest("input[data-kind]");
+  if (!check) return;
+  if (check.checked) hiddenKinds.delete(check.dataset.kind);
+  else hiddenKinds.add(check.dataset.kind);
+  renderWarnings();
+}
+
+function syncWarningKinds() {
+  const counts = {};
+  for (const warning of shownWarnings) {
+    if (warning.kind) counts[warning.kind] = (counts[warning.kind] || 0) + 1;
+  }
+  for (const check of warnKinds.querySelectorAll("input[data-kind]")) {
+    const count = counts[check.dataset.kind] || 0;
+    const box = check.closest(".warn-kind");
+    box.querySelector(".warn-kind-count").textContent = `(${formatLine(count)})`;
+    box.classList.toggle("is-empty", count === 0);
+  }
+}
+
 // "type": integers, floats, duplicate keys, sensitive keys, notes, each in input order.
-// "appearance": input order.
+// "appearance": input order. Kinds whose box is unchecked are left out.
 function renderWarnings() {
-  const listed = shownWarnings.filter((warning) => warning.kind);
+  syncWarningKinds();
+  const listed = shownWarnings.filter((warning) => warning.kind && !hiddenKinds.has(warning.kind));
   const rest = shownWarnings.filter((warning) => !warning.kind);
+  if (!shownWarnings.length) warningsEmpty.textContent = "No warnings.";
+  else if (!listed.length && !rest.length) warningsEmpty.textContent = "No warnings of the checked types.";
+  else warningsEmpty.textContent = "";
+  warningsEmpty.hidden = warningsEmpty.textContent === "";
   const rank = (warning) => (warningOrder === "type" ? WARNING_KINDS[warning.kind].rank : 0);
   listed.sort((a, b) => rank(a) - rank(b) || a.position - b.position);
   const items = [...listed, ...rest].map((warning) => {
@@ -297,10 +420,26 @@ function renderWarnings() {
   warningList.replaceChildren(...items);
 }
 
-function toggleWarningsHidden() {
-  warningsHidden = !warningsHidden;
-  warningPanel.classList.toggle("is-collapsed", warningsHidden);
-  warnSwitch.setAttribute("aria-checked", String(!warningsHidden));
+function selectTab(tab, focus = false) {
+  for (const other of tabs) {
+    const on = other === tab;
+    other.setAttribute("aria-selected", String(on));
+    other.tabIndex = on ? 0 : -1;
+    document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
+  }
+  if (focus) tab.focus();
+}
+
+function onTabKeydown(event) {
+  const index = tabs.indexOf(event.currentTarget);
+  let next = -1;
+  if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = tabs.length - 1;
+  if (next < 0) return;
+  event.preventDefault();
+  selectTab(tabs[next], true);
 }
 
 function setWarningOrder(event) {
@@ -515,26 +654,174 @@ function toggleWrap() {
   scheduleLayout();
 }
 
+function toggleRedact() {
+  redactState.textContent = redactSwitch.checked ? "on" : "";
+  render(input.value);
+}
+
+function onRedactSettings() {
+  if (redactSwitch.checked) render(input.value);
+}
+
+function redactWordList() {
+  const custom = redactWords.value
+    .split(/[\s,;]+/)
+    .map((word) => word.trim().toLowerCase())
+    .filter(Boolean);
+  const words = redactKeepDefaults.checked ? [...REDACT_DEFAULTS, ...custom] : custom;
+  return [...new Set(words)];
+}
+
+function redactReplacementText() {
+  return redactReplacement.value === "" ? REDACT_FALLBACK : redactReplacement.value;
+}
+
+// Empty while redaction is off. Any change to it rebuilds the view.
+function redactSettingsKey() {
+  if (!redactSwitch.checked) return "";
+  return JSON.stringify([redactWordList(), redactExact.checked, redactReplacementText()]);
+}
+
+// Case-insensitive. Exact compares the whole key; otherwise the key only has to contain the word.
+function redactRule() {
+  const words = redactWordList();
+  const exact = redactExact.checked;
+  return (key) => {
+    const name = key.toLowerCase();
+    return words.some((word) => (exact ? name === word : name.includes(word)));
+  };
+}
+
+// A matching key keeps its name. Under it every string, number, boolean and null becomes the
+// replacement; objects and arrays keep their keys and items, so every line stays where it was.
+// "__proto__" is defined, not assigned, so it stays an own key as JSON.parse made it.
+function redactValue(root, rule) {
+  const replacement = redactReplacementText();
+  let count = 0;
+  const visit = (value, hidden) => {
+    if (value === null || typeof value !== "object") return hidden ? replacement : value;
+    if (Array.isArray(value)) return value.map((item) => visit(item, hidden));
+    const out = {};
+    for (const key of Object.keys(value)) {
+      const match = !hidden && rule(key);
+      if (match) count += 1;
+      const next = visit(value[key], hidden || match);
+      Object.defineProperty(out, key, { value: next, enumerable: true, writable: true, configurable: true });
+    }
+    return out;
+  };
+  const value = visit(root, false);
+  return { value, count };
+}
+
+function redactStatus(rule, shown) {
+  if (!rule) return "";
+  if (!shown.count) return " Redact: no key matched.";
+  return ` Redacted the values of ${formatCount(shown.count, "key", "keys")}.`;
+}
+
 function clearMarks() {
   markedLines = new Set();
+  markNames = new Map();
   renderMarks();
 }
 
-function renderMarks() {
+// Consecutive marked lines, as [first, last] pairs in order.
+function markSpans() {
   const lines = [...markedLines].sort((a, b) => a - b);
-  markList.hidden = lines.length === 0;
-  markList.replaceChildren(
-    ...lines.map((line) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "mark-line";
-      button.dataset.line = String(line);
-      button.textContent = `line ${formatLine(line)}`;
-      item.append(button);
-      return item;
-    })
-  );
+  const spans = [];
+  for (const line of lines) {
+    const last = spans[spans.length - 1];
+    if (last && line === last[1] + 1) last[1] = line;
+    else spans.push([line, line]);
+  }
+  return spans;
+}
+
+// A span keeps its name when it grows, shrinks, or merges: it takes the name of the first
+// earlier span that started inside it.
+function carryMarkNames(spans) {
+  const names = new Map();
+  for (const [first, last] of spans) {
+    let name = markNames.get(first);
+    if (name === undefined) {
+      for (const [start, value] of markNames) {
+        if (start >= first && start <= last) {
+          name = value;
+          break;
+        }
+      }
+    }
+    if (name) names.set(first, name);
+  }
+  markNames = names;
+}
+
+function renderMarks() {
+  const spans = markSpans();
+  carryMarkNames(spans);
+  markList.hidden = spans.length === 0;
+  const items = spans.map(([first, last]) => {
+    const item = document.createElement("li");
+    item.className = "mark-span";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mark-line";
+    button.dataset.line = String(first);
+    button.textContent = first === last
+      ? `line ${formatLine(first)}`
+      : `lines ${formatLine(first)}–${formatLine(last)}`;
+    const name = document.createElement("input");
+    name.type = "text";
+    name.className = "mark-name";
+    name.dataset.start = String(first);
+    name.value = markNames.get(first) || "";
+    name.placeholder = "Name";
+    name.spellcheck = false;
+    name.autocomplete = "off";
+    name.setAttribute("aria-label", `Name for ${button.textContent}`);
+    item.append(button, name);
+    return item;
+  });
+  markList.replaceChildren(...items);
+  markCount.textContent = markedLines.size ? formatLine(markedLines.size) : "";
+  marksEmpty.hidden = spans.length > 0;
+  markClearButton.disabled = spans.length === 0;
+}
+
+function onMarkName(event) {
+  const field = event.target.closest(".mark-name");
+  if (!field) return;
+  const start = Number(field.dataset.start);
+  if (field.value) markNames.set(start, field.value);
+  else markNames.delete(start);
+}
+
+function formattedLineCount() {
+  return output.value ? output.value.split("\n").length : 0;
+}
+
+function invertMarks() {
+  const total = formattedLineCount();
+  const next = new Set();
+  for (let line = 1; line <= total; line += 1) {
+    if (!markedLines.has(line)) next.add(line);
+  }
+  markedLines = next;
+  markNames = new Map();
+  applyMarks();
+}
+
+// Gutter buttons and rows that are on screen; rows inside a collapsed block get theirs on the next layout.
+function applyMarks() {
+  for (const button of gutter.querySelectorAll(".gutter-line")) {
+    const on = markedLines.has(Number(button.dataset.line));
+    button.classList.toggle("is-marked", on);
+    button.setAttribute("aria-pressed", String(on));
+  }
+  for (const entry of layoutRows) entry.row.classList.toggle("is-marked", markedLines.has(entry.line));
+  renderMarks();
+  drawMinimap();
 }
 
 function gutterLineButton(node) {
@@ -1747,10 +2034,11 @@ function rememberOutputSizes(cache) {
   if (cache.scan.maxDepth > BLOCK_DEPTH_LIMIT) {
     if (cache.plain != null) sizes.oneLine = utf8Bytes(cache.plain);
   } else {
-    const oneLine = JSON.stringify(cache.value);
+    const value = cache.shown ? cache.shown.value : cache.value;
+    const oneLine = JSON.stringify(value);
     if (output.value === oneLine) {
       sizes.oneLine = utf8Bytes(oneLine);
-      sizes.formatted = utf8Bytes(JSON.stringify(cache.value, null, 2));
+      sizes.formatted = utf8Bytes(JSON.stringify(value, null, 2));
     } else {
       sizes.formatted = utf8Bytes(output.value);
       sizes.oneLine = utf8Bytes(oneLine);
@@ -1762,25 +2050,53 @@ function rememberOutputSizes(cache) {
 
 function setStats(bytes, counts, sizes) {
   if (bytes == null) {
-    stats.textContent = "";
+    stats.replaceChildren();
     return;
   }
 
-  const parts = [`Input ${formatCount(bytes, "byte", "bytes")}`];
-  if (sizes && sizes.formatted != null) parts.push(`Formatted ${formatCount(sizes.formatted, "byte", "bytes")}`);
-  if (sizes && sizes.oneLine != null) parts.push(`One line ${formatCount(sizes.oneLine, "byte", "bytes")}`);
+  const size = [["Input", formatCount(bytes, "byte", "bytes")]];
+  if (sizes && sizes.formatted != null) size.push(["Formatted", formatCount(sizes.formatted, "byte", "bytes")]);
+  if (sizes && sizes.oneLine != null) size.push(["One line", formatCount(sizes.oneLine, "byte", "bytes")]);
+  const tables = [statsTable("Size", "stats-size", size)];
   if (counts) {
-    parts.push(
-      formatCount(counts.object, "object", "objects"),
-      formatCount(counts.array, "array", "arrays"),
-      formatCount(counts.string, "string", "strings"),
-      formatCount(counts.integer, "integer", "integers"),
-      formatCount(counts.float, "float", "floats"),
-      formatCount(counts.boolean, "boolean", "booleans"),
-      formatCount(counts.null, "null", "nulls")
+    tables.push(
+      statsTable("Value types", "stats-types", [
+        ["Objects", formatLine(counts.object)],
+        ["Arrays", formatLine(counts.array)],
+        ["Strings", formatLine(counts.string)],
+        ["Integers", formatLine(counts.integer)],
+        ["Floats", formatLine(counts.float)],
+        ["Booleans", formatLine(counts.boolean)],
+        ["Nulls", formatLine(counts.null)],
+      ])
     );
   }
-  stats.textContent = parts.join(" · ");
+  stats.replaceChildren(...tables);
+}
+
+// One column per entry: the label in the head row, its value under it.
+function statsTable(caption, className, entries) {
+  const table = document.createElement("table");
+  table.className = `stats-table ${className}`;
+  const title = document.createElement("caption");
+  title.textContent = caption;
+  const head = document.createElement("tr");
+  const body = document.createElement("tr");
+  for (const [label, value] of entries) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    const td = document.createElement("td");
+    td.textContent = value;
+    head.append(th);
+    body.append(td);
+  }
+  const thead = document.createElement("thead");
+  thead.append(head);
+  const tbody = document.createElement("tbody");
+  tbody.append(body);
+  table.append(title, thead, tbody);
+  return table;
 }
 
 function formatCount(count, singular, plural) {
