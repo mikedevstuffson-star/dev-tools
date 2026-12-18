@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Base64 · Local Dev Tools</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/tool.css" />
+    <link rel="stylesheet" href="../css/base64.css" />
+    <script src="../js/theme.js"></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <h1>Base64</h1>
+        <p>Encode text to Base64 or decode it back. Everything stays in this browser.</p>
+      </header>
+
+      <div class="toolbar">
+        <div class="actions direction" role="group" aria-label="Direction">
+          <button type="button" class="action" data-direction="encode" aria-pressed="true">
+            Encode →
+          </button>
+          <button type="button" class="action" data-direction="decode" aria-pressed="false">
+            Decode →
+          </button>
+        </div>
+        <button type="button" id="swap" class="action" title="Use the result as input and flip the direction">
+          ⇄ Swap
+        </button>
+        <label class="check">
+          <input type="checkbox" id="url-safe" />
+          URL-safe (Base64URL, no padding)
+        </label>
+        <button type="button" id="clear" class="action">Clear</button>
+      </div>
+
+      <div class="panes">
+        <section class="pane" aria-labelledby="left-label">
+          <span class="label" id="left-label">Text</span>
+          <textarea
+            id="left"
+            class="input pane-text"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="Type or paste text to encode."
+          ></textarea>
+        </section>
+
+        <section class="pane" aria-labelledby="right-label">
+          <span class="label" id="right-label">Base64</span>
+          <div class="pane-box">
+            <textarea
+              id="right"
+              class="input pane-text pane-output"
+              readonly
+              spellcheck="false"
+              aria-labelledby="right-label"
+              placeholder="The Base64 result appears here."
+            ></textarea>
+            <button
+              type="button"
+              id="copy"
+              class="action icon-btn copy-btn"
+              aria-label="Copy result"
+              title="Copy to clipboard"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+                <path
+                  d="M5 15V5a2 2 0 0 1 2-2h10"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <p id="status" class="status" role="status"></p>
+    </main>
+
+    <script src="../js/copy-tip.js"></script>
+    <script src="../js/base64.js"></script>
+  </body>
+</html>

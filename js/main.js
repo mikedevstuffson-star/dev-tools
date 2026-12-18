@@ -10,6 +10,11 @@ const tools = [
     href: "tools/jwt-reader.html",
   },
   {
+    id: "base64",
+    name: "Base64",
+    href: "tools/base64.html",
+  },
+  {
     id: "csv-parser",
     name: "CSV Parser",
     href: "tools/csv-parser.html",
